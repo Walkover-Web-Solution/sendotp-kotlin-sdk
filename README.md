@@ -26,7 +26,7 @@ After login at MSG91, follow below steps to get your widgetId and authToken:
 Add the dependency in ***build.gradle.kts***
 ```shell
 	dependencies {
-            implementation("com.msg91.lib:sendotp:1.0.1")
+            implementation("com.msg91.lib:sendotp:1.1.0")
 	}
 ```
 
@@ -48,6 +48,8 @@ We provide methods, which helps you integrate the OTP verification within your o
 
 There are three methods `sendOTP`, `retryOTP` and `verifyOTP` for the otp verification process.
 
+You can also use `DefaultWidget.show(...)` for a ready-made verification UI.
+
 You can call these methods as follow:
 
 ### `sendOTP`
@@ -65,7 +67,7 @@ You can call this method on a button press.
         val widgetId = "3461******************38";
         val tokenAuth = "125*******************TP1";
 
-        val identifier = '91758XXXXXXX'; // or 'example@xyz.com'
+        val identifier = "91758XXXXXXX" // or "example@xyz.com"
         
         coroutineScope.launch {
             try {
@@ -74,6 +76,7 @@ You can call this method on a button press.
                     OTPWidget.sendOTP(widgetId, tokenAuth, identifier)
                 }
                 println("Result: $result")
+                // On success, message is the reqId unless invisibleVerified is true.
 
             } catch (e: Exception) {
                 println("Error in SendOTP")
@@ -114,7 +117,7 @@ The verifyOTP method is used to verify an OTP entered by the user.
 ```kt
     private fun handleVerifyOtp() {
 
-        val otp = '****';
+        val otp = "****"
         coroutineScope.launch {
             try {
 
@@ -128,6 +131,63 @@ The verifyOTP method is used to verify an OTP entered by the user.
             }
         }
     }
+```
+
+### `DefaultWidget`
+
+Use this when you want the SDK to show a ready OTP UI (mobile/email, country picker, OTP/magic-link, retry). Custom UI methods above stay unchanged.
+
+```kt
+DefaultWidget.show(
+    activity = this,
+    widgetId = widgetId,
+    tokenAuth = tokenAuth,
+    listener = object : DefaultWidgetListener {
+        override fun onCompletion(result: DefaultWidgetResult) {
+            // result.message is the access token on success
+        }
+        override fun onClose() {}
+    }
+)
+```
+
+### Truecaller
+
+Truecaller verification is Android-only. Enable Truecaller on the MSG91 widget, and keep the Truecaller app installed.
+
+```kt
+val availability = withContext(Dispatchers.IO) {
+    OTPWidget.canUseTruecaller(this@MainActivity, widgetId, tokenAuth)
+}
+
+val result = withContext(Dispatchers.IO) {
+    OTPWidget.verifyWithTruecaller(this@MainActivity, widgetId, tokenAuth)
+}
+// If status != "verified", continue with sendOTP / verifyOTP.
+// The SDK keeps the Truecaller reqId and attaches it to the next sendOTP().
+```
+
+Optional helpers:
+
+```kt
+OTPWidget.cancelTruecallerVerification() // stop waiting if the screen closes
+OTPWidget.getPendingTruecallerReqId()
+OTPWidget.clearTruecallerSession()
+
+// Advanced step-by-step control
+OTPWidget.startTruecallerSession(widgetId, tokenAuth)
+OTPWidget.openTruecaller(this@MainActivity, redirectionUrl)
+OTPWidget.waitForTruecallerVerification(tokenAuth)
+```
+
+### One Tap
+
+If One Tap is enabled on the widget, `DefaultWidget` polls automatically after `sendOTP`. For custom UI, call this after `sendOTP` and poll every 2 seconds until `verified` is true. `message` is the access token.
+
+```kt
+val result = withContext(Dispatchers.IO) {
+    OTPWidget.checkOneTapAuthenticated(reqId, tokenAuth)
+}
 ```
 
 ### `getWidgetProcess`
@@ -172,4 +232,4 @@ distributed under the License is distributed on an "AS IS" BASIS,
 WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 See the License for the specific language governing permissions and
 limitations under the License.
-```@
+```

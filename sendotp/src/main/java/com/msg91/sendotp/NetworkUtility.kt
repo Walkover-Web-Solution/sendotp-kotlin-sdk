@@ -65,26 +65,32 @@ object NetworkUtils {
 
     @Throws(IOException::class)
     fun get(urlString: String, redirectCount: Int = 0): String {
+        return get(urlString, emptyMap(), redirectCount)
+    }
+
+    @Throws(IOException::class)
+    fun get(urlString: String, headers: Map<String, String>, redirectCount: Int = 0): String {
         return executeRequest {
             ensureRedirectBudget(redirectCount)
             val url = parseHttpUrl(urlString)
 
             if (url.protocol.equals("http", ignoreCase = true)) {
-                performHttpSocketGet(url, redirectCount)
+                performHttpSocketGet(url, redirectCount, headers)
             } else {
-                performHttpsGet(url, redirectCount)
+                performHttpsGet(url, redirectCount, headers)
             }
         }
     }
 
     @Throws(IOException::class)
-    private fun performHttpsGet(url: URL, redirectCount: Int): String {
+    private fun performHttpsGet(url: URL, redirectCount: Int, headers: Map<String, String>): String {
         val connection = url.openConnection() as HttpURLConnection
         try {
             applyTimeouts(connection)
             connection.instanceFollowRedirects = false
             connection.requestMethod = "GET"
             connection.doInput = true
+            applyHeaders(connection, headers)
 
             return handleHttpUrlConnectionResponse(connection, redirectCount)
         } finally {
@@ -97,7 +103,11 @@ object NetworkUtils {
      * cleartext redirects are not blocked by Android Network Security Config.
      */
     @Throws(IOException::class)
-    private fun performHttpSocketGet(url: URL, redirectCount: Int): String {
+    private fun performHttpSocketGet(
+        url: URL,
+        redirectCount: Int,
+        headers: Map<String, String>
+    ): String {
         val host = url.host ?: throw IOException("Missing host in URL")
         val port = if (url.port > 0) url.port else 80
         var path = if (url.path.isNullOrEmpty()) "/" else url.path
@@ -110,7 +120,12 @@ object NetworkUtils {
             append("Host: ").append(host).append("\r\n")
             append("Connection: close\r\n")
             append("Accept: */*\r\n")
-            append("User-Agent: msg91-sendotp-android/1.0.1\r\n")
+            append("User-Agent: msg91-sendotp-android/1.1.0\r\n")
+            headers.forEach { (key, value) ->
+                if (isSafeHeader(key, value)) {
+                    append(key).append(": ").append(value).append("\r\n")
+                }
+            }
             append("\r\n")
         }
 
@@ -144,22 +159,22 @@ object NetworkUtils {
             val statusCode = statusParts[1].toIntOrNull()
                 ?: throw IOException("Bad HTTP status code from $host: ${lines[0]}")
 
-            val headers = LinkedHashMap<String, String>()
+            val responseHeaders = LinkedHashMap<String, String>()
             for (i in 1 until lines.size) {
                 val colon = lines[i].indexOf(':')
                 if (colon < 0) continue
                 val key = lines[i].substring(0, colon).trim().lowercase()
                 val value = lines[i].substring(colon + 1).trim()
-                headers[key] = value
+                responseHeaders[key] = value
             }
 
-            val location = headers["location"]
+            val location = responseHeaders["location"]
             if (statusCode in 300..399 && !location.isNullOrEmpty()) {
                 return get(resolveUrl(url, location), redirectCount + 1)
             }
 
             var bodyBytes = raw.copyOfRange(sepIdx + headerBodySep.size, raw.size)
-            val transferEncoding = headers["transfer-encoding"]
+            val transferEncoding = responseHeaders["transfer-encoding"]
             if (transferEncoding != null && transferEncoding.contains("chunked", ignoreCase = true)) {
                 bodyBytes = decodeChunked(bodyBytes)
             }
@@ -285,6 +300,20 @@ object NetworkUtils {
     private fun applyTimeouts(connection: HttpURLConnection) {
         connection.connectTimeout = CONNECT_TIMEOUT_MS
         connection.readTimeout = READ_TIMEOUT_MS
+    }
+
+    private fun applyHeaders(connection: HttpURLConnection, headers: Map<String, String>) {
+        headers.forEach { (key, value) ->
+            if (isSafeHeader(key, value)) {
+                connection.setRequestProperty(key, value)
+            }
+        }
+    }
+
+    private fun isSafeHeader(key: String, value: String): Boolean {
+        if (key.isBlank()) return false
+        return !key.contains('\r') && !key.contains('\n') &&
+            !value.contains('\r') && !value.contains('\n')
     }
 
     @Throws(IOException::class)

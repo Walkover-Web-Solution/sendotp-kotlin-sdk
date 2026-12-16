@@ -17,6 +17,10 @@ class MainActivity : ComponentActivity() {
     private lateinit var identifierEditText: EditText
     private lateinit var otpEditText: EditText
 
+    private lateinit var openDefaultWidgetButton: MaterialButton
+    private lateinit var checkTruecallerButton: MaterialButton
+    private lateinit var verifyTruecallerButton: MaterialButton
+    private lateinit var checkOneTapButton: MaterialButton
     private lateinit var sendOTPButton: MaterialButton
     private lateinit var verifyOTPButton: MaterialButton
     private lateinit var retrySMSButton: MaterialButton
@@ -34,8 +38,8 @@ class MainActivity : ComponentActivity() {
 
     var reqId = ""
 
-    val defaultWidgetId = "Your Widget ID"
-    val defaultAuthToken = "Your Auth Token"
+    val defaultWidgetId = ""
+    val defaultAuthToken = ""
 
     private val coroutineScope = CoroutineScope(Dispatchers.Main)
 
@@ -45,6 +49,10 @@ class MainActivity : ComponentActivity() {
 
         identifierEditText = findViewById(R.id.identifierEditText)
         otpEditText = findViewById(R.id.otpEditText)
+        openDefaultWidgetButton = findViewById(R.id.openDefaultWidgetButton)
+        checkTruecallerButton = findViewById(R.id.checkTruecallerButton)
+        verifyTruecallerButton = findViewById(R.id.verifyTruecallerButton)
+        checkOneTapButton = findViewById(R.id.checkOneTapButton)
         sendOTPButton = findViewById(R.id.sendOTPButton)
         verifyOTPButton = findViewById(R.id.verifyOTPButton)
 
@@ -63,6 +71,10 @@ class MainActivity : ComponentActivity() {
         authTokenEditText.setText(defaultAuthToken)
         widgetIdEditText.setText(defaultWidgetId)
 
+        openDefaultWidgetButton.setOnClickListener { openDefaultWidget() }
+        checkTruecallerButton.setOnClickListener { checkTruecaller() }
+        verifyTruecallerButton.setOnClickListener { verifyWithTruecaller() }
+        checkOneTapButton.setOnClickListener { checkOneTap() }
         sendOTPButton.setOnClickListener { sendOTP() }
         verifyOTPButton.setOnClickListener { verifyOTP() }
 
@@ -86,6 +98,86 @@ class MainActivity : ComponentActivity() {
         return if (widgetId.isNotEmpty()) widgetId else defaultWidgetId
     }
 
+    private fun openDefaultWidget() {
+        val tokenAuth = getAuthToken()
+        val widgetId = getOTPWidgetId()
+        DefaultWidget.show(
+            activity = this,
+            widgetId = widgetId,
+            tokenAuth = tokenAuth,
+            options = DefaultWidgetOptions(),
+            listener = object : DefaultWidgetListener {
+                override fun onCompletion(result: DefaultWidgetResult) {
+                    resultTextView.text = "Default Widget success\nidentifier: ${result.identifier}\ntoken: ${result.message}"
+                }
+
+                override fun onClose() {
+                    if (resultTextView.text.isNullOrBlank() || resultTextView.text == "Result will be shown here.") {
+                        resultTextView.text = "Default Widget closed"
+                    }
+                }
+            }
+        )
+    }
+
+    private fun checkTruecaller() {
+        showLoading()
+        val tokenAuth = getAuthToken()
+        val widgetId = getOTPWidgetId()
+        coroutineScope.launch {
+            try {
+                val installed = OTPWidget.isTruecallerInstalled(this@MainActivity)
+                val result = withContext(Dispatchers.IO) {
+                    OTPWidget.canUseTruecaller(this@MainActivity, widgetId, tokenAuth)
+                }
+                resultTextView.text = "Truecaller installed: $installed\n$result"
+            } catch (e: Exception) {
+                resultTextView.text = "Error: ${e.message}"
+            } finally {
+                hideLoading()
+            }
+        }
+    }
+
+    private fun verifyWithTruecaller() {
+        showLoading()
+        val tokenAuth = getAuthToken()
+        val widgetId = getOTPWidgetId()
+        coroutineScope.launch {
+            try {
+                val result = withContext(Dispatchers.IO) {
+                    OTPWidget.verifyWithTruecaller(this@MainActivity, widgetId, tokenAuth)
+                }
+                resultTextView.text = result
+            } catch (e: Exception) {
+                resultTextView.text = "Error: ${e.message}"
+            } finally {
+                hideLoading()
+            }
+        }
+    }
+
+    private fun checkOneTap() {
+        if (reqId.isBlank()) {
+            resultTextView.text = "Send OTP first to get a reqId, then check One Tap."
+            return
+        }
+        showLoading()
+        val tokenAuth = getAuthToken()
+        coroutineScope.launch {
+            try {
+                val result = withContext(Dispatchers.IO) {
+                    OTPWidget.checkOneTapAuthenticated(reqId, tokenAuth)
+                }
+                resultTextView.text = result
+            } catch (e: Exception) {
+                resultTextView.text = "Error: ${e.message}"
+            } finally {
+                hideLoading()
+            }
+        }
+    }
+
     private fun sendOTP() {
         showLoading()
         val identifier = identifierEditText.text.toString()
@@ -93,24 +185,16 @@ class MainActivity : ComponentActivity() {
         val widgetId = getOTPWidgetId()
         coroutineScope.launch {
             try {
-                val body = JSONObject().apply {
-                    put("identifier", identifier)
-                    put("widgetId", widgetId)
-                    put("tokenAuth", tokenAuth)
-                }
                 val result = withContext(Dispatchers.IO) {
                     OTPWidget.sendOTP(widgetId, tokenAuth, identifier)
                 }
                 val jsonObject = JSONObject(result)
-                val message = jsonObject.getString("message")
-                val invisibleVerified = jsonObject.optString("invisibleVerified")?.let { it == "true" } ?: false
+                val message = jsonObject.optString("message")
+                val success = jsonObject.optString("type").equals("success", true)
+                val invisibleVerified = jsonObject.optString("invisibleVerified") == "true"
 
                 println("invisibleVerified : $invisibleVerified")
-                if (!invisibleVerified) {
-                    reqId = message
-                } else {
-                    reqId = ""
-                }
+                reqId = if (success && !invisibleVerified) message else ""
 
                 println("SendOTP Success Message: $message")
                 resultTextView.text = result

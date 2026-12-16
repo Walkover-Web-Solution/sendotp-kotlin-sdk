@@ -110,6 +110,34 @@
             </com.google.android.material.textfield.TextInputLayout>
 
             <com.google.android.material.button.MaterialButton
+                android:id="@+id/openDefaultWidgetButton"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="8dp"
+                android:text="Open Default Widget" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/checkTruecallerButton"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="8dp"
+                android:text="Check Truecaller" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/verifyTruecallerButton"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="8dp"
+                android:text="Verify with Truecaller" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/checkOneTapButton"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="16dp"
+                android:text="Check One Tap" />
+
+            <com.google.android.material.button.MaterialButton
                 android:id="@+id/sendOTPButton"
                 style="@style/Widget.Material3.Button.Icon"
                 android:layout_width="wrap_content"

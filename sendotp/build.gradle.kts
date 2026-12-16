@@ -11,6 +11,7 @@ android {
     compileSdk = 34
 
     defaultConfig {
+        minSdk = 21
         consumerProguardFiles("consumer-rules.pro")
     }
 
@@ -33,7 +34,7 @@ android {
 }
 
 group = "com.msg91.lib"
-version = "1.0.1"
+version = "1.1.0"
 val artifactName = "sendotp"
 val artifactDescription = "MS91 SendOTP Library for seamless OTP verification."
 val artifactUrl = "https://github.com/Walkover-Web-Solution/sendotp-kotlin-sdk"
