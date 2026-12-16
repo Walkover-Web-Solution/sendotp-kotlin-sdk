@@ -10,6 +10,10 @@ android {
     namespace = "com.msg91.sendotp"
     compileSdk = 34
 
+    defaultConfig {
+        consumerProguardFiles("consumer-rules.pro")
+    }
+
     buildTypes {
         release {
             isMinifyEnabled = false
@@ -29,7 +33,7 @@ android {
 }
 
 group = "com.msg91.lib"
-version = "1.0.0"
+version = "1.0.1"
 val artifactName = "sendotp"
 val artifactDescription = "MS91 SendOTP Library for seamless OTP verification."
 val artifactUrl = "https://github.com/Walkover-Web-Solution/sendotp-kotlin-sdk"
@@ -59,7 +63,7 @@ afterEvaluate {
                         developer {
                             id.set("ItsAmanOP")
                             name.set("Aman Karpentar")
-                            email.set("amankumargourh@gmail.com")
+                            email.set("support@msg91.com")
                         }
                     }
                     scm {
