@@ -19,12 +19,14 @@ After login at MSG91, follow below steps to get your widgetId and authToken:
 
 **Note:** To ensure that this SDK functions correctly within your mobile application, please enable Mobile Integration while configuring the widget.
 
+**Note:** Call SDK methods off the main thread (for example with `Dispatchers.IO`). From 1.0.1, requests use connect/read timeouts and bounded response size. Vendor/SNA flows may follow HTTP/HTTPS redirect chains across third-party hosts; local/private redirect targets are blocked. Never hardcode real widget credentials in source code or a public sample app.
+
 ## Installation
 
 Add the dependency in ***build.gradle.kts***
 ```shell
 	dependencies {
-            implementation("com.msg91.lib:sendotp:1.0.0")
+            implementation("com.msg91.lib:sendotp:1.0.1")
 	}
 ```
 

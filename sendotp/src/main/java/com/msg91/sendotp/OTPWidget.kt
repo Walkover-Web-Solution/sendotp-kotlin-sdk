@@ -1,6 +1,8 @@
 package com.msg91.sendotp
 
 import org.json.JSONObject
+import java.net.URLEncoder
+import java.nio.charset.StandardCharsets
 
 object OTPWidget {
 
@@ -48,8 +50,8 @@ object OTPWidget {
     fun getWidgetProcess(widgetId: String, tokenAuth: String): String {
 
         val url = ApiUrls.getWidgetProcess
-            .replace(":widgetId", widgetId)
-            .replace(":tokenAuth", tokenAuth)
+            .replace(":widgetId", URLEncoder.encode(widgetId, StandardCharsets.UTF_8.name()))
+            .replace(":tokenAuth", URLEncoder.encode(tokenAuth, StandardCharsets.UTF_8.name()))
 
         return NetworkUtils.get(url)
     }
